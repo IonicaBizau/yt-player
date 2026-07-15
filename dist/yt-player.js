@@ -304,10 +304,20 @@ var YTPlayer = (() => {
       var lcFirst = require_lib3();
       var classMethods = require_lib4();
       var Emitter = require_emitter();
-      var { isAndroidOrIOS, STATES, YT_EVENTS, YT_FUNCS } = require_constants();
+      var { STATES, YT_EVENTS, YT_FUNCS } = require_constants();
       var noop = () => {
       };
       var YTPlayer = module.exports = class YTPlayer2 extends Emitter {
+        /**
+         * _onIframeApiLoadError
+         *
+         * Handle errors that occur while loading the YouTube Iframe API.
+         * @static
+         * @function
+         * @name _onIframeApiLoadError
+         * @param {Error} err The error that occurred.
+         * @returns {void}
+         */
         static _onIframeApiLoadError(err) {
           if (YTPlayer2._iframeApiError) {
             return;
@@ -328,10 +338,19 @@ var YTPlayer = (() => {
           let match = url.match(regExp);
           return match && match[7].length == 11 ? match[7] : false;
         }
+        /**
+         * _loadIframeApi
+         *
+         * Load the YouTube Iframe API script and set up the YouTube ready callback.
+         * @static
+         * @function
+         * @name _loadIframeApi
+         * @returns {void}
+         */
         static _loadIframeApi() {
           const scriptUrl = "https://www.youtube.com/iframe_api";
           const loadTimeout = 15e3;
-          const YT2 = window["YT"] || { loading: 0, loaded: 0 };
+          const YT2 = window.YT || { loading: 0, loaded: 0 };
           const YTConfig = window["YTConfig"] || { "host": "https://www.youtube.com" };
           if (!YT2.loading) {
             YT2.loading = 1;
@@ -339,7 +358,7 @@ var YTPlayer = (() => {
               const l = [];
               let readyTimeout = null;
               YT2.ready = function(f) {
-                if (YT2.loaded)
+                if (window.YT && window.YT.loaded)
                   f();
                 else
                   l.push(f);
@@ -371,16 +390,28 @@ var YTPlayer = (() => {
               const b = document.getElementsByTagName("script")[0];
               b.parentNode.insertBefore(a, b);
               readyTimeout = window._ytReadyTimeout = setTimeout(() => {
-                if (window.YT.loaded) {
+                if (window.YT && window.YT.loaded) {
                   return;
                 }
-                window.YT.loading = 0;
+                if (window.YT) {
+                  window.YT.loading = 0;
+                }
                 YTPlayer2._onIframeApiLoadError(new Error("Timed out while loading the YouTube Iframe API script."));
               }, loadTimeout);
             })();
           }
           ;
         }
+        /**
+         * onYTReady
+         *
+         * Register a callback to be invoked when the YouTube Iframe API is ready.
+         * @static
+         * @function
+         * @name onYTReady
+         * @param {Function} cb The callback function to invoke when the API is ready.
+         * @returns {void}
+         */
         static onYTReady(cb) {
           if (YTPlayer2.ytReadyBuff.check(cb)) {
             return;
@@ -399,10 +430,26 @@ var YTPlayer = (() => {
             YTPlayer2.loaded = true;
             YTPlayer2.loading_state = "loaded";
             clearTimeout(window._ytReadyTimeout);
+            if (window.YT) {
+              window.YT.loading = 0;
+            }
             YTPlayer2.ytReadyBuff.done(null);
           };
           YTPlayer2._loadIframeApi();
         }
+        /**
+         * constructor
+         *
+         * Initialize a new YTPlayer instance.
+         * @function
+         * @name constructor
+         * @param {string|HTMLElement} id The ID of the container element or the element itself.
+         * @param {Object} options Configuration options for the player.
+         * @param {Object} [options.events={}] Event handlers to attach to the player.
+         * @param {boolean} [options.handleFullscreen=false] Whether to handle fullscreen changes.
+         * @param {number} [options.fullscreenIntervalCheck=500] Interval in ms for fullscreen checks.
+         * @returns {void}
+         */
         constructor(id, options) {
           super();
           this.player = null;
@@ -508,9 +555,29 @@ var YTPlayer = (() => {
             handleIframeReload();
           });
         }
+        /**
+         * _onStateChange
+         *
+         * Handle YouTube player state change events.
+         * @function
+         * @name _onStateChange
+         * @param {Object} e The YouTube state change event object.
+         * @param {number} data The player state code.
+         * @returns {void}
+         */
         _onStateChange(e, data) {
           this.emit(STATES[data].toLowerCase(), e);
         }
+        /**
+         * on
+         *
+         * Register an event listener on the player.
+         * @function
+         * @name on
+         * @param {string} ev The event name to listen for.
+         * @param {Function} cb The callback function to invoke when the event fires.
+         * @returns {YTPlayer} This instance for chaining.
+         */
         on(ev, cb) {
           ev = lcFirst(ev.replace(/^on/, ""));
           if (ev === "ready") {
@@ -518,14 +585,29 @@ var YTPlayer = (() => {
           }
           return super.on(ev, cb);
         }
+        /**
+         * off
+         *
+         * Remove an event listener from the player.
+         * @function
+         * @name off
+         * @param {string} ev The event name to stop listening for.
+         * @param {Function} cb The callback function to remove.
+         * @returns {YTPlayer} The result of the parent removeListener method.
+         */
         off(ev, cb) {
           ev = lcFirst(ev.replace(/^on/, ""));
           return super.removeListener(ev, cb);
         }
+        /**
+         * playVideo
+         *
+         * Play the video (schedules play on Android/iOS after ready).
+         * @function
+         * @name playVideo
+         * @returns {YTPlayer} This instance for chaining.
+         */
         playVideo() {
-          if (isAndroidOrIOS) {
-            return this;
-          }
           this.ready((e) => {
             setTimeout(() => {
               this.player.playVideo();
@@ -533,10 +615,42 @@ var YTPlayer = (() => {
           });
           return this;
         }
+        /**
+         * ready
+         *
+         * Register a callback to be invoked when the player is ready.
+         * @function
+         * @name ready
+         * @param {Function} cb The callback function to invoke when the player is ready.
+         * @returns {YTPlayer} This instance for chaining.
+         */
         ready(cb) {
           this.buffs.ready.check(cb);
           return this;
         }
+        /**
+         * readyAsync
+         * Return a promise that resolves when the player is ready.
+         *
+         * @function
+         * @name readyAsync
+         * @returns {Promise<YTPlayer>} A promise that resolves to this instance when the player is ready.
+         */
+        async readyAsync() {
+          return new Promise((resolve) => {
+            this.ready(() => {
+              resolve(this);
+            });
+          });
+        }
+        /**
+         * destroy
+         *
+         * Destroy the player and clean up all event listeners.
+         * @function
+         * @name destroy
+         * @returns {YTPlayer} This instance for chaining.
+         */
         destroy() {
           if (this._fullscreenChangeHandler && typeof document !== "undefined") {
             document.removeEventListener("fullscreenchange", this._fullscreenChangeHandler);
@@ -550,21 +664,30 @@ var YTPlayer = (() => {
           }
           return this;
         }
+        /**
+         * safePlay
+         * Safely play the video with retry logic, buffering detection, and error handling.
+         *
+         * @async
+         * @function
+         * @name safePlay
+         * @returns {Promise<YTPlayer>} A promise that resolves to this instance when playback succeeds, or rejects with an error.
+         */
         async safePlay() {
-          if (isAndroidOrIOS) return this;
-          const player = this.player;
+          const rawPlayer = this.player;
           let tries = 10;
           let timeoutId;
           let finished = false;
           let bufferingSince = null;
           let bufferingCheckId;
+          await this.readyAsync();
           return new Promise((resolve, reject) => {
             const cleanup = () => {
               finished = true;
               clearTimeout(timeoutId);
               clearInterval(bufferingCheckId);
-              player.removeEventListener("onStateChange", onStateChange);
-              player.removeEventListener("onError", onError);
+              rawPlayer.removeEventListener("onStateChange", onStateChange);
+              rawPlayer.removeEventListener("onError", onError);
             };
             const success = () => {
               if (finished) return;
@@ -578,9 +701,9 @@ var YTPlayer = (() => {
             };
             const restartPlayback = () => {
               try {
-                player.stopVideo();
+                rawPlayer.stopVideo();
                 setTimeout(() => {
-                  player.playVideo();
+                  rawPlayer.playVideo();
                 }, 100);
               } catch (e) {
               }
@@ -588,11 +711,12 @@ var YTPlayer = (() => {
             const tryPlay = () => {
               if (finished) return;
               try {
-                player.playVideo();
+                rawPlayer.playVideo();
               } catch (e) {
               }
               timeoutId = setTimeout(() => {
                 if (finished) return;
+                if (bufferingSince) return;
                 if (tries-- <= 0) {
                   return fail(new Error("Playback timeout"));
                 }
@@ -625,8 +749,8 @@ var YTPlayer = (() => {
                 restartPlayback();
               }
             }, 1e3);
-            player.addEventListener("onStateChange", onStateChange);
-            player.addEventListener("onError", onError);
+            rawPlayer.addEventListener("onStateChange", onStateChange);
+            rawPlayer.addEventListener("onError", onError);
             tryPlay();
           });
         }
@@ -679,7 +803,7 @@ var YTPlayer = (() => {
       YTPlayer.ytReadyBuff = new CbBuffer();
       YTPlayer._iframeApiError = null;
       YTPlayer.onYTReady(noop);
-      YTPlayer.version = "2026.3.25.22.07";
+      YTPlayer.version = "2026.4.29.6.55";
     }
   });
   return require_index();
